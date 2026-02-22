@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Mini Strategy War Game</title>
+<style>
+body{
+    margin:0;
+    background:#111;
+    color:white;
+    font-family:Arial;
+    text-align:center;
+}
+canvas{
+    background:#1e1e1e;
+    display:block;
+    margin:10px auto;
+    border:3px solid white;
+}
+#ui{
+    margin-top:5px;
+}
+</style>
+</head>
+<body>
+
+<h2>⚔️ Mini Strategy War Game</h2>
+<div id="ui">
+Gold: <span id="gold">100</span> |
+Level: <span id="level">1</span> |
+Base HP: <span id="baseHP">200</span>
+</div>
+
+<canvas id="game" width="800" height="500"></canvas>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+const gridSize = 50;
+const cols = canvas.width / gridSize;
+const rows = canvas.height / gridSize;
+
+let gold = 100;
+let level = 1;
+let baseHP = 200;
+
+let soldiers = [];
+let enemies = [];
+
+canvas.addEventListener("click", spawnSoldier);
+
+function spawnSoldier(e){
+    if(gold < 20) return;
+
+    const rect = canvas.getBoundingClientRect();
+    const x = Math.floor((e.clientX - rect.left)/gridSize)*gridSize + gridSize/2;
+    const y = Math.floor((e.clientY - rect.top)/gridSize)*gridSize + gridSize/2;
+
+    soldiers.push({
+        x,y,
+        size:15,
+        hp:60,
+        damage:5,
+        range:60
+    });
+
+    gold -= 20;
+}
+
+function spawnEnemies(count){
+    for(let i=0;i<count;i++){
+        enemies.push({
+            x:canvas.width - 40,
+            y:Math.random()*canvas.height,
+            size:20,
+            hp:80 + level*10,
+            damage:4,
+            speed:1 + level*0.3
+        });
+    }
+}
+
+function drawGrid(){
+    ctx.strokeStyle="#333";
+    for(let i=0;i<cols;i++){
+        for(let j=0;j<rows;j++){
+            ctx.strokeRect(i*gridSize,j*gridSize,gridSize,gridSize);
+        }
+    }
+}
+
+function autoAttack(){
+    soldiers.forEach(s=>{
+        enemies.forEach(e=>{
+            let dist = Math.hypot(s.x-e.x, s.y-e.y);
+            if(dist < s.range){
+                e.hp -= s.damage;
+            }
+        });
+    });
+
+    enemies.forEach(e=>{
+        soldiers.forEach(s=>{
+            let dist = Math.hypot(s.x-e.x, s.y-e.y);
+            if(dist < 30){
+                s.hp -= e.damage;
+            }
+        });
+    });
+}
+
+function moveEnemies(){
+    enemies.forEach(e=>{
+        e.x -= e.speed;
+        if(e.x < 40){
+            baseHP -= 0.5;
+        }
+    });
+}
+
+function cleanup(){
+    soldiers = soldiers.filter(s=>s.hp>0);
+    enemies = enemies.filter(e=>e.hp>0 && e.x>0);
+}
+
+function drawUnits(){
+    soldiers.forEach(s=>{
+        ctx.fillStyle="cyan";
+        ctx.beginPath();
+        ctx.arc(s.x,s.y,s.size,0,Math.PI*2);
+        ctx.fill();
+    });
+
+    enemies.forEach(e=>{
+        ctx.fillStyle="red";
+        ctx.beginPath();
+        ctx.arc(e.x,e.y,e.size,0,Math.PI*2);
+        ctx.fill();
+    });
+}
+
+function drawBase(){
+    ctx.fillStyle="lime";
+    ctx.fillRect(0, canvas.height/2 - 40, 40, 80);
+}
+
+function updateUI(){
+    document.getElementById("gold").innerText = gold;
+    document.getElementById("level").innerText = level;
+    document.getElementById("baseHP").innerText = Math.floor(baseHP);
+}
+
+function gameLoop(){
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+
+    drawGrid();
+    drawBase();
+
+    autoAttack();
+    moveEnemies();
+    cleanup();
+    drawUnits();
+
+    if(enemies.length === 0){
+        level++;
+        gold += 50;
+        spawnEnemies(level * 3);
+    }
+
+    if(baseHP <= 0){
+        alert("💀 Base Destroyed! Game Over!");
+        return;
+    }
+
+    updateUI();
+    requestAnimationFrame(gameLoop);
+}
+
+spawnEnemies(3);
+gameLoop();
+</script>
+
+</body>
+</html>
